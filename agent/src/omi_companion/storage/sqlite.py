@@ -99,6 +99,25 @@ async def save_memory(user_id: str, content: str, tags: list[str] | None = None)
         await db.commit()
 
 
+async def save_meal(
+    user_id: str,
+    photo_path: str | None,
+    items: list[str],
+    calories: int,
+    sugar_g: float,
+) -> str:
+    import uuid
+    meal_id = str(uuid.uuid4())
+    async with aiosqlite.connect(settings.db_path) as db:
+        await db.execute(
+            "INSERT INTO meals(id,user_id,photo_path,calories,sugar_g,items_json,logged_at) "
+            "VALUES (?,?,?,?,?,?,datetime('now'))",
+            (meal_id, user_id, photo_path, calories, sugar_g, json.dumps(items)),
+        )
+        await db.commit()
+    return meal_id
+
+
 async def recent_memories(user_id: str, k: int = 5) -> list[str]:
     async with aiosqlite.connect(settings.db_path) as db:
         cur = await db.execute(
@@ -117,3 +136,31 @@ async def recent_messages(user_id: str, k: int = 6) -> list[tuple[str, str]]:
         )
         rows = await cur.fetchall()
     return [(r[0], r[1]) for r in reversed(rows)]
+
+
+async def today_screen_summary() -> dict[str, int]:
+    """Minutes per category from APP_DURATION events logged in the last 24h."""
+    import json as _json
+    out: dict[str, int] = {}
+    async with aiosqlite.connect(settings.db_path) as db:
+        cur = await db.execute(
+            "SELECT payload_json FROM events WHERE kind='app_duration' AND at >= datetime('now','-1 day')"
+        )
+        for (raw,) in await cur.fetchall():
+            try:
+                p = _json.loads(raw or "{}")
+                cat = p.get("category") or "other"
+                out[cat] = out.get(cat, 0) + int(p.get("duration_s", 0)) // 60
+            except Exception:
+                continue
+    return out
+
+
+async def last_observations(user_id: str, k: int = 3) -> list[str]:
+    async with aiosqlite.connect(settings.db_path) as db:
+        cur = await db.execute(
+            "SELECT kind,content FROM observations WHERE user_id=? ORDER BY captured_at DESC LIMIT ?",
+            (user_id, k),
+        )
+        rows = await cur.fetchall()
+    return [f"{r[0]}: {r[1]}" for r in rows if r[1]]

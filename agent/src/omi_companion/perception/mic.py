@@ -12,6 +12,7 @@ import numpy as np
 from loguru import logger
 
 from ..events import EventKind, emit
+from ..speech.tts import is_speaking
 
 SAMPLE_RATE = 16000
 FRAME_MS = 30
@@ -61,6 +62,13 @@ async def mic_loop() -> None:
                 chunk = await q.get()
             except asyncio.CancelledError:
                 raise
+            # Drop any audio captured while the turtle itself is speaking,
+            # otherwise VAD fires on its own voice and loops back.
+            if is_speaking.is_set():
+                voiced = silent = 0
+                buf.clear()
+                capturing = False
+                continue
             is_speech = vad.is_speech(chunk, SAMPLE_RATE)
 
             if capturing:

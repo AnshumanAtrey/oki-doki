@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     serial_port: str = ""
     llm_budget_per_hour: int = 10
     log_level: str = "INFO"
+    model_big: str = "gemini-2.5-pro"
+    model_cheap: str = "gemini-2.5-flash"
 
     # Non-prefixed (provider keys)
     google_api_key: str = Field("", alias="GOOGLE_API_KEY")
@@ -25,3 +27,11 @@ class Settings(BaseSettings):
 
 settings = Settings()
 settings.data_dir.mkdir(parents=True, exist_ok=True)
+
+# Defensive scrub: if someone's .env has an inline comment ("/dev/tty... # blah"),
+# treat the junk as empty. Keeps MockHardware fallback working.
+def _scrub(v: str) -> str:
+    v = (v or "").split("#", 1)[0].strip()
+    return v if v.startswith(("/dev/", "COM", "/tmp/")) else ""
+
+settings.serial_port = _scrub(settings.serial_port)

@@ -20,7 +20,7 @@ def decide(ev: Event) -> Route:
     p = ev.payload
 
     # --- User-initiated: always respond ---
-    if k in (EventKind.HOTKEY, EventKind.WAKE_PHRASE):
+    if k in (EventKind.HOTKEY, EventKind.WAKE_PHRASE, EventKind.MEAL_LOG):
         return Route.BIG_LLM
 
     # --- Scheduled ---

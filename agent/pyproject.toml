@@ -14,9 +14,11 @@ dependencies = [
     "opencv-python-headless>=4.10",
     "numpy>=1.26",
     "sounddevice>=0.5",
-    "webrtcvad>=2.0.10",
+    "setuptools>=75",    # webrtcvad 2.0.10 still imports pkg_resources
+    "webrtcvad-wheels>=2.0.14",
     "pyobjc-framework-Quartz>=10.3; sys_platform == 'darwin'",
     "pyobjc-framework-Cocoa>=10.3; sys_platform == 'darwin'",
+    "pynput>=1.7",
     # speech
     "faster-whisper>=1.0",
     "pyttsx3>=2.90",

@@ -63,8 +63,29 @@ class Message(BaseModel):
     created_at: datetime = Field(default_factory=now)
 
 
+Mood = Literal[
+    "neutral", "happy", "loving", "excited", "surprised",
+    "curious", "sleepy", "sad", "angry", "shy", "thinking", "dancing",
+]
+
+
 class LLMResponse(BaseModel):
     text: str
-    eye: Literal["neutral", "happy", "sad", "sleepy", "curious", "surprised"] = "neutral"
-    wave: bool = False
+    mood: Mood = "neutral"
+    intensity: float = 1.0           # 0..1, scales flipper amplitude/speed/repeats
+    new_memory: str | None = None
+
+
+class MealAnalysis(BaseModel):
+    items: list[str] = Field(default_factory=list)
+    calories: int = 0
+    sugar_g: float = 0.0
+    confidence: Literal["high", "medium", "low"] = "low"
+
+
+class MealLLMResponse(BaseModel):
+    text: str
+    mood: Mood = "happy"
+    intensity: float = 0.8
+    meal: MealAnalysis
     new_memory: str | None = None

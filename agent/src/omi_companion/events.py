@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 class EventKind(str, Enum):
     # user-initiated
     HOTKEY = "hotkey"
+    MEAL_LOG = "meal_log"
     WAKE_PHRASE = "wake_phrase"
     # perception state
     SPEECH = "speech"

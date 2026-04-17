@@ -1,49 +1,53 @@
-# Firmware (ESP32)
+# Firmware — Oki-Doki turtle
 
-Drives the creature's eyes (round 240×240 GC9A01 TFT) and two arm servos.
-Receives JSON commands over USB-serial at 115200 baud.
+ESP32 + SSD1306 128×64 I²C OLED + 2× SG90 flipper servos.
 
-## Wiring (default pins — override in `platformio.ini`)
+## Wiring
 
-| Part         | ESP32 pin |
-|--------------|-----------|
-| TFT MOSI     | 23        |
-| TFT SCLK     | 18        |
-| TFT CS       | 5         |
-| TFT DC       | 2         |
-| TFT RST      | 4         |
-| Servo (left) | 25        |
-| Servo (right)| 26        |
+| Part          | ESP32 pin |
+|---------------|-----------|
+| OLED SDA      | GPIO 21   |
+| OLED SCL      | GPIO 22   |
+| OLED VCC      | 3V3 (or 5V — module-dependent) |
+| OLED GND      | GND       |
+| Flipper L sig | GPIO 25   |
+| Flipper R sig | GPIO 26   |
+| Flipper V+    | 5V        |
+| Flipper GND   | GND       |
 
-Display + servos share 5 V from the ESP32's USB power rail — for production,
-power servos from their own 5 V supply with a common ground.
+All grounds must be common. If the OLED flickers when the flippers move, add a
+470 µF electrolytic across the servo 5 V rail.
 
-## Build & upload
+## Build & flash
 
 ```bash
 pio run -t upload
 pio device monitor -b 115200
 ```
 
-## Protocol
+## Protocol (frozen)
 
-Each line is one JSON object. See `include/protocol.h`.
+Line-delimited JSON, 115200 baud. See `include/protocol.h`.
 
 ```
-{"eye":"happy","wave":true}
-{"eye":"sleepy"}
+{"mood":"happy"}
+{"mood":"angry","intensity":0.7}
+{"mood":"loving"}
 {"blink":true}
+{"flipper_left":120,"flipper_right":60}
 ```
 
-Send a test line from the host:
+Moods: `neutral happy loving excited surprised curious sleepy sad angry shy thinking dancing`.
+
+## Safety
+
+- Servo angles soft-limited to [35°, 145°]
+- Intensity ≥ 0.8 triggers a 300 ms cool-down between animations
+- Ambient blink every ~4 s keeps the turtle looking alive when idle
+
+## Test without the Mac
 
 ```bash
-echo '{"eye":"happy","wave":true}' > /dev/tty.usbserial-XXXX
+echo '{"mood":"happy"}'  > /dev/tty.usbserial-XXXX
+echo '{"mood":"angry","intensity":0.7}' > /dev/tty.usbserial-XXXX
 ```
-
-## Next steps
-
-- [ ] Replace the primitive eye shapes with sprite animations (`tft.pushImage`)
-- [ ] Add capacitive touch on the pet's head → emit `{"event":"tap"}` back to host
-- [ ] Support two panels (stereo eyes) via separate CS pins
-- [ ] Battery-backed RTC so the pet can sleep when the Mac sleeps
