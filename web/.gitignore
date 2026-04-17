@@ -30,8 +30,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# env files — .env IS committed in this repo (hackathon convenience, private repo).
+# Keep personal overrides in .env.local / .env.*.local.
+.env.local
+.env.*.local
 
 # vercel
 .vercel

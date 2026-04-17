@@ -3,7 +3,8 @@
 *.swp
 
 # Env
-.env
+# NOTE: .env IS committed in this repo (hackathon convenience, private repo).
+# Keep per-dev overrides in .env.local which stays ignored.
 .env.local
 .env.*.local
 
