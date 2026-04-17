@@ -19,9 +19,19 @@ def decide(ev: Event) -> Route:
     k = ev.kind
     p = ev.payload
 
-    # --- User-initiated: always respond ---
-    if k in (EventKind.HOTKEY, EventKind.WAKE_PHRASE, EventKind.MEAL_LOG):
+    # --- Safety — emergencies always take priority and always respond ---
+    if k == EventKind.EMERGENCY:
         return Route.BIG_LLM
+
+    # --- User-initiated: always respond ---
+    if k in (EventKind.HOTKEY, EventKind.WAKE_PHRASE,
+             EventKind.MEAL_LOG, EventKind.MEDICAL_REPORT_LOG,
+             EventKind.DOCTOR_SUMMARY):
+        return Route.BIG_LLM
+
+    # --- Scheduled medication reminder ---
+    if k == EventKind.MED_REMINDER:
+        return Route.CHEAP_LLM
 
     # --- Scheduled ---
     if k == EventKind.DAILY_SUMMARY:
@@ -62,9 +72,24 @@ def decide(ev: Event) -> Route:
     if k == EventKind.POSTURE_SLUMP:
         return Route.CHEAP_LLM
 
+    # --- Welcome-back after long absence ---
+    if k == EventKind.ACTIVE:
+        was_idle = p.get("was_idle_seconds", 0)
+        if was_idle >= 600:          # 10+ min away = worth greeting
+            return Route.CHEAP_LLM
+        return Route.LOG
+
     # --- Presence ---
     if k in (EventKind.FACE_APPEAR, EventKind.FACE_GONE,
-             EventKind.IDLE, EventKind.ACTIVE, EventKind.APP_SWITCH):
+             EventKind.IDLE, EventKind.APP_SWITCH):
         return Route.LOG
+
+    # --- Proactive check-ins (only fired by cron when user is active) ---
+    if k == EventKind.CHECK_IN:
+        return Route.CHEAP_LLM
+
+    # --- Passive conversation summary (ambient capture) ---
+    if k == EventKind.CONVERSATION_ENDED:
+        return Route.BIG_LLM
 
     return Route.SKIP

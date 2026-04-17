@@ -69,11 +69,27 @@ Mood = Literal[
 ]
 
 
+MemoryType = Literal[
+    "profile", "condition", "medication", "preference",
+    "event", "observation", "cycle", "other",
+]
+Importance = Literal["permanent", "recurring", "episodic"]
+
+
+class TypedMemory(BaseModel):
+    content: str
+    memory_type: MemoryType = "other"
+    importance: Importance = "episodic"
+    tags: list[str] = Field(default_factory=list)
+
+
 class LLMResponse(BaseModel):
     text: str
     mood: Mood = "neutral"
     intensity: float = 1.0           # 0..1, scales flipper amplitude/speed/repeats
     new_memory: str | None = None
+    new_memories: list[TypedMemory] = Field(default_factory=list)
+    profile_update: dict | None = None
 
 
 class MealAnalysis(BaseModel):
@@ -89,3 +105,54 @@ class MealLLMResponse(BaseModel):
     intensity: float = 0.8
     meal: MealAnalysis
     new_memory: str | None = None
+    new_memories: list[TypedMemory] = Field(default_factory=list)
+    profile_update: dict | None = None
+
+
+class ConversationSummaryResponse(BaseModel):
+    title: str                                       # short headline, 3-6 words
+    overview: str                                    # 1-2 sentences
+    memories: list[str] = Field(default_factory=list)       # legacy free-form list
+    typed_memories: list[TypedMemory] = Field(default_factory=list)
+    profile_update: dict | None = None
+    text: str | None = None                          # optional spoken comment from the turtle
+    mood: Mood = "thinking"
+    intensity: float = 0.3
+
+
+class MedicationInfo(BaseModel):
+    name: str
+    dose: str | None = None
+    schedule: str | None = None
+
+
+class MedicalReportAnalysis(BaseModel):
+    title: str                                       # short: "Cardiology follow-up 2026-04-17"
+    report_type: str | None = None                   # cardiology | lab | radiology | etc.
+    report_date: str | None = None                   # ISO-ish date if visible
+    doctor: str | None = None
+    key_findings: list[str] = Field(default_factory=list)
+    medications: list[MedicationInfo] = Field(default_factory=list)
+    conditions: list[str] = Field(default_factory=list)
+    follow_up: str | None = None
+    severity: Literal["info", "low", "medium", "high", "urgent"] = "info"
+    full_text_ocr: str | None = None
+
+
+class MedicalReportResponse(BaseModel):
+    text: str
+    mood: Mood = "thinking"
+    intensity: float = 0.4
+    report: MedicalReportAnalysis
+    typed_memories: list[TypedMemory] = Field(default_factory=list)
+    profile_update: dict | None = None
+
+
+class DoctorSummaryResponse(BaseModel):
+    # Plain-language 1-pager suitable for the user to email/show a doctor.
+    summary_markdown: str
+    key_talking_points: list[str] = Field(default_factory=list)
+    red_flags: list[str] = Field(default_factory=list)
+    text: str = "I put together a summary you can share with your doctor."
+    mood: Mood = "thinking"
+    intensity: float = 0.4

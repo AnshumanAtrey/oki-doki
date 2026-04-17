@@ -57,21 +57,13 @@ class Pyttsx3TTS:
             is_speaking.clear()
 
 
-class ElevenLabsTTS:
-    def __init__(self, api_key: str) -> None:
-        self.api_key = api_key
-
-    async def speak(self, text: str, voice: str = "system", rate: float = 1.0) -> None:
-        # TODO: stream PCM from ElevenLabs → macOS audio out (sounddevice)
-        logger.info("🗣 (elevenlabs/{}): {}", voice, text)
-        is_speaking.set()
-        try:
-            await asyncio.sleep(max(0.5, len(text) * 0.05))
-        finally:
-            is_speaking.clear()
-
-
 def get_tts() -> TTS:
+    # ElevenLabs adapter is intentionally unimplemented — we stay local + free
+    # (pyttsx3 → NSSpeechSynthesizer). If a key sneaks into .env by accident we
+    # log a warning and keep going rather than going silent.
     if settings.elevenlabs_api_key:
-        return ElevenLabsTTS(settings.elevenlabs_api_key)
+        logger.warning(
+            "ELEVENLABS_API_KEY is set but the ElevenLabs adapter is disabled — "
+            "falling back to pyttsx3 (local, free). Clear the key to silence this."
+        )
     return Pyttsx3TTS()

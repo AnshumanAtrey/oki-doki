@@ -10,7 +10,11 @@ class EventKind(str, Enum):
     # user-initiated
     HOTKEY = "hotkey"
     MEAL_LOG = "meal_log"
+    MEDICAL_REPORT_LOG = "medical_report_log"
     WAKE_PHRASE = "wake_phrase"
+    EMERGENCY = "emergency"
+    MED_REMINDER = "med_reminder"
+    DOCTOR_SUMMARY = "doctor_summary"
     # perception state
     SPEECH = "speech"
     FRAME = "frame"
@@ -24,6 +28,8 @@ class EventKind(str, Enum):
     TICK_15M = "tick_15m"
     MORNING = "morning"
     DAILY_SUMMARY = "daily_summary"
+    CHECK_IN = "check_in"                   # random proactive nudge while active
+    CONVERSATION_ENDED = "conversation_ended"  # passive capture summary trigger
     # derived / rule-driven
     MEAL_MAYBE = "meal_maybe"
     DOOMSCROLL = "doomscroll"

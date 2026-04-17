@@ -47,4 +47,5 @@ dev-dependencies = [
 ]
 
 [project.scripts]
-omi-companion = "omi_companion.main:run"
+oki-doki = "omi_companion.main:run"
+omi-companion = "omi_companion.main:run"   # legacy alias — python package name

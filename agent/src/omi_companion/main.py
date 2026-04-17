@@ -7,10 +7,10 @@ from loguru import logger
 
 from . import observability
 from .config import settings
+from .brain.conversation import conversation_loop
 from .brain.cron import cron_loop
 from .brain.scheduler import scheduler_loop
 from .hardware.serial_link import get_hardware
-from .perception.camera import camera_loop
 from .perception.hid_idle import hid_loop
 from .perception.hotkey import hotkey_loop
 from .perception.mic import mic_loop
@@ -19,7 +19,7 @@ from .speech.tts import get_tts
 from .storage.sqlite import init_db
 from .storage.supabase_sync import sync_loop
 
-LOG_FILE = Path.home() / "Library" / "Logs" / "OmiCompanion.log"
+LOG_FILE = Path.home() / "Library" / "Logs" / "OkiDoki.log"
 
 
 def _configure_logging() -> None:
@@ -55,7 +55,7 @@ async def _prewarm() -> None:
 async def _run() -> None:
     _configure_logging()
     observability.mark_started()
-    logger.info("omi-companion starting · user={} · animal={}", settings.user_id, settings.animal)
+    logger.info("oki-doki agent starting · user={} · animal={}", settings.user_id, settings.animal)
 
     await init_db()
     hw = await get_hardware()
@@ -70,12 +70,16 @@ async def _run() -> None:
         loop.add_signal_handler(s, stop.set)
 
     tasks = [
-        asyncio.create_task(camera_loop(), name="camera"),
+        # passive camera_loop deliberately not spawned — it conflicted with
+        # grab_frame_now (two VideoCapture(0) at once on macOS). HOTKEY and
+        # MEAL_LOG trigger on-demand grabs via grab_frame_now, which now
+        # fully owns the camera.
         asyncio.create_task(mic_loop(), name="mic"),
         asyncio.create_task(screen_loop(), name="screen"),
         asyncio.create_task(hid_loop(), name="hid"),
         asyncio.create_task(hotkey_loop(), name="hotkey"),
         asyncio.create_task(cron_loop(), name="cron"),
+        asyncio.create_task(conversation_loop(), name="passive-capture"),
         asyncio.create_task(scheduler_loop(hw, tts), name="scheduler"),
         asyncio.create_task(sync_loop(), name="supabase-sync"),
         asyncio.create_task(observability.snapshot_loop(), name="snapshot"),

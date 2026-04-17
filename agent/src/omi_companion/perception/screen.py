@@ -61,9 +61,14 @@ async def screen_loop() -> None:
 
             if app != current:
                 if current is not None:
+                    # Category of the app we're leaving — that's the time bucket
+                    # we just filled. Include it so today_screen_summary can
+                    # aggregate without re-mapping app→category downstream.
+                    prev_category = CATEGORY_MAP.get(current, "other")
                     await emit(
                         EventKind.APP_SWITCH,
                         from_app=current, to=app,
+                        category=prev_category,
                         duration_s=int(now - current_since),
                     )
                 current = app

@@ -64,8 +64,17 @@ async def sync_loop() -> None:
                     lambda r: dict(id=r[0], user_id=r[1], role=r[2], content=r[3], modality=r[4], created_at=r[5]),
                 )
                 n += await _push_table(
-                    db, client, "memories", "id,user_id,content,tags_json,created_at",
-                    lambda r: dict(id=r[0], user_id=r[1], content=r[2], tags=json.loads(r[3] or "[]"), created_at=r[4]),
+                    db, client, "memories",
+                    "id,user_id,content,tags_json,memory_type,importance,"
+                    "valid_from,valid_until,embedding_json,created_at",
+                    lambda r: dict(
+                        id=r[0], user_id=r[1], content=r[2],
+                        tags=json.loads(r[3] or "[]"),
+                        memory_type=r[4], importance=r[5],
+                        valid_from=r[6], valid_until=r[7],
+                        embedding=(json.loads(r[8]) if r[8] else None),
+                        created_at=r[9],
+                    ),
                 )
                 n += await _push_table(
                     db, client, "meals", "id,user_id,photo_path,calories,sugar_g,items_json,logged_at",
@@ -73,9 +82,16 @@ async def sync_loop() -> None:
                                    items=json.loads(r[5] or "[]"), logged_at=r[6]),
                 )
                 n += await _push_table(
-                    db, client, "observations", "id,user_id,kind,content,metadata_json,captured_at",
-                    lambda r: dict(id=r[0], user_id=r[1], kind=r[2], content=r[3],
-                                   metadata=json.loads(r[4] or "{}"), captured_at=r[5]),
+                    db, client, "observations",
+                    "id,user_id,kind,title,content,severity,metadata_json,"
+                    "metadata_photo_path,captured_at",
+                    lambda r: dict(
+                        id=r[0], user_id=r[1], kind=r[2],
+                        title=r[3], content=r[4], severity=r[5],
+                        metadata=json.loads(r[6] or "{}"),
+                        metadata_photo_path=r[7],
+                        captured_at=r[8],
+                    ),
                 )
                 if n:
                     logger.debug("synced {} rows", n)
