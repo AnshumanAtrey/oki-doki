@@ -99,7 +99,10 @@ def _conversation_is_open() -> bool:
 
 async def _preprocess(ev: Event) -> bytes | None:
     """Enrich events before routing. Returns an optional JPEG for vision calls."""
-    # SPEECH → transcribe locally, check wake phrase
+    # SPEECH → transcribe locally if raw audio present. If the payload
+    # already carries a `text` field (e.g. from a test harness or a future
+    # pre-transcriber worker), we skip Whisper and just run the text-based
+    # enrichment below.
     if ev.kind == EventKind.SPEECH and "pcm" in ev.payload:
         pcm = ev.payload["pcm"]
         sr = ev.payload.get("sample_rate", 16000)
@@ -111,20 +114,27 @@ async def _preprocess(ev: Event) -> bytes | None:
             logger.exception("stt failed")
             text = ""
         ev.payload["text"] = text
+        # free raw audio once transcribed — don't keep it around
+        ev.payload.pop("pcm", None)
+
+    # Text-based enrichment: fires for ANY SPEECH event that has a `text`
+    # field, regardless of whether it came from Whisper or was pre-set.
+    if ev.kind == EventKind.SPEECH and ev.payload.get("text") is not None:
+        text = str(ev.payload["text"])
         lower = text.lower()
         wake_hit = any(w in lower for w in WAKE_PHRASES)
         within_window = _conversation_is_open()
         ev.payload["wake_matched"] = wake_hit or within_window
         ev.payload["in_conversation_window"] = within_window
-        # free raw audio once transcribed — don't keep it around
-        ev.payload.pop("pcm", None)
         logger.debug(
             "heard: {!r} (wake={} window={})", text, wake_hit, within_window,
         )
         # Feed the passive capture tracker so it can summarise ambient chatter
         # on its own once the conversation naturally ends.
         if text:
-            conversation_tracker.add_utterance(text, ev.payload["duration_s"])
+            duration = float(ev.payload.get("duration_s") or 0.0)
+            if duration > 0:
+                conversation_tracker.add_utterance(text, duration)
 
         # Emergency detection — promote this event to an urgent path.
         # Mutating ev.kind in place is safe: we haven't called rules.decide yet.
