@@ -1,0 +1,337 @@
+@import "tailwindcss";
+
+/* Tailwind v4: Use class-based dark mode instead of prefers-color-scheme */
+@variant dark (&:where(.dark, .dark *));
+
+/* Float animation for bots */
+@keyframes float {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-float-delay-1 {
+  animation: float 3s ease-in-out infinite;
+  animation-delay: 0.5s;
+}
+
+.animate-float-delay-2 {
+  animation: float 3s ease-in-out infinite;
+  animation-delay: 1s;
+}
+
+.animate-float-delay-3 {
+  animation: float 3s ease-in-out infinite;
+  animation-delay: 1.5s;
+}
+
+.animate-float-delay-4 {
+  animation: float 3s ease-in-out infinite;
+  animation-delay: 2s;
+}
+
+.animate-float-delay-5 {
+  animation: float 3s ease-in-out infinite;
+  animation-delay: 2.5s;
+}
+
+/* Grid cell pulse animation */
+@keyframes cellPulse {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-cell-pulse {
+  animation: cellPulse ease-in-out forwards;
+}
+
+/* Scroll reveal: small -> big */
+.feature-reveal {
+  opacity: 0;
+  transform: scale(0.92);
+  transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), opacity 700ms ease;
+  will-change: transform, opacity;
+}
+
+.feature-reveal.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-reveal {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Scroll-reactive feature cards (driven by CSS vars set in JS) */
+.feature-card {
+  position: relative;
+  background: linear-gradient(90deg, var(--header-nav-start), var(--header-nav-end));
+  box-shadow: 0px 10px 30px 0px rgba(0, 0, 0, 0.10);
+  opacity: var(--od-opacity, 0);
+  transform:
+    translate3d(0, var(--od-y, 18px), 0)
+    scale(var(--od-scale, 0.92))
+    rotate(var(--od-rotate, 0deg));
+  filter: blur(var(--od-blur, 6px));
+  transition:
+    transform 650ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 650ms ease,
+    filter 650ms ease,
+    box-shadow 650ms ease;
+  will-change: transform, opacity, filter;
+}
+
+.feature-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(70% 60% at 50% 0%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+  opacity: var(--od-glow, 0);
+  pointer-events: none;
+}
+
+.feature-card[data-active="true"] {
+  box-shadow: 0px 18px 55px 0px rgba(0, 0, 0, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-card {
+    transition: none;
+    transform: none;
+    filter: none;
+    opacity: 1;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-inter: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Header colors - reference CSS variables so they respond to light/dark mode */
+  --color-header-logo: var(--header-logo);
+  --color-header-nav-start: var(--header-nav-start);
+  --color-header-nav-end: var(--header-nav-end);
+  --color-header-cta: var(--header-cta);
+}
+
+/* ========================================
+   LIGHT MODE (Default)
+   ======================================== */
+:root {
+  /* Background */
+  --color-background: #ffffff;
+  --color-foreground: #0a0a0a;
+  --color-bg-gradient-start: #FFFFFF;
+  --color-bg-gradient-end: #DDE5ED;
+
+  /* Header - these are referenced by @theme */
+  --header-logo: #CADEFA;
+  --header-nav-start: #A5CEFE;
+  --header-nav-end: #CADEFA;
+  --header-cta: #A5CEFE;
+
+  /* Hero */
+  --color-hero-headline: #183F7B;
+  --color-hero-gradient-start: #5198FF;
+  --color-hero-gradient-end: #2B72E0;
+  --color-hero-description: #183F7B;
+
+  /* Badge */
+  --color-badge-start: #82B2F4;
+  --color-badge-end: #2B72E0;
+  --color-badge-dot: #2B72E0;
+
+  /* Bot cards */
+  --color-bot-card-bg: #5E9AF4;
+  --color-bot-card-text: #ffffff;
+
+  /* Grid */
+  --color-grid-line: #3B6BA8;
+  --grid-line-opacity: 0.15;
+}
+
+/* ========================================
+   DARK MODE (Activated via .dark class)
+   ======================================== */
+.dark {
+  /* Background */
+  --color-background: #0a0a0a;
+  --color-foreground: #ededed;
+  --color-bg-gradient-start: transparent;
+  --color-bg-gradient-end: transparent;
+
+  /* Header - these are referenced by @theme */
+  --header-logo: #03275A;
+  --header-nav-start: #03142F;
+  --header-nav-end: #03285C;
+  --header-cta: #04214B;
+
+  /* Hero */
+  --color-hero-headline: #ffffff;
+  --color-hero-gradient-start: #CBE7FE;
+  --color-hero-gradient-end: #5198FF;
+  --color-hero-description: #ffffff;
+
+  /* Badge */
+  --color-badge-start: #82B2F4;
+  --color-badge-end: #2B72E0;
+  --color-badge-dot: #2B72E0;
+
+  /* Bot cards */
+  --color-bot-card-bg: #5E9AF4;
+  --color-bot-card-text: #ffffff;
+
+  /* Grid */
+  --color-grid-line: #3B6BA8;
+  --grid-line-opacity: 0.25;
+}
+/* Animation for the pulsing effect */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Animation for the ping effect */
+@keyframes ping {
+  75%, 100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Custom animations for the orbital timeline */
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-ping {
+  animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Transitions */
+.transition-all {
+  transition-property: all;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.duration-300 {
+  transition-duration: 300ms;
+}
+
+.duration-700 {
+  transition-duration: 700ms;
+}
+
+.duration-1000 {
+  transition-duration: 1000ms;
+}
+
+/* Backdrop blur */
+.backdrop-blur-lg {
+  backdrop-filter: blur(16px);
+}
+
+/* Custom gradients */
+.bg-gradient-orbital {
+  background: linear-gradient(to bottom right, #6366f1, #3b82f6, #14b8a6);
+}
+
+/* Z-index utilities */
+.z-10 {
+  z-index: 10;
+}
+
+.z-50 {
+  z-index: 50;
+}
+
+/* Custom shadows */
+.shadow-orbital {
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+}
+
+/* Custom transforms */
+.scale-125 {
+  transform: scale(1.25);
+}
+
+.scale-150 {
+  transform: scale(1.5);
+}
+
+/* Custom opacity values */
+.opacity-70 {
+  opacity: 0.7;
+}
+
+.opacity-50 {
+  opacity: 0.5;
+}
+
+/* Custom border opacity */
+.border-white\/10 {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.border-white\/20 {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.border-white\/30 {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.border-white\/40 {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Custom background opacity */
+.bg-black\/90 {
+  background-color: rgba(0, 0, 0, 0.9);
+}
+
+.bg-white\/50 {
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+.bg-white\/80 {
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+/* Custom text opacity */
+.text-white\/70 {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.text-white\/80 {
+  color: rgba(255, 255, 255, 0.8);
+}
