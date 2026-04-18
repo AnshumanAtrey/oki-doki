@@ -42,7 +42,17 @@ from .gemini import (
 )
 from .rules import Route, decide
 
-WAKE_PHRASES = ("hey bao", "hey panda", "hey shelly", "hey turtle", "hey oki", "oki doki", "oki-doki")
+WAKE_PHRASES = (
+    # canonical
+    "hey oki", "oki doki", "oki-doki",
+    # Whisper small.en commonly mis-hears "Oki" as one of these — accept them
+    # all. Better to match a few false-positives than miss the user's wake.
+    "hey okie", "hey okee", "hey okay", "hey ok ", "hey oak",
+    "hey ogi", "hey hockey", "hey loki", "hey oakley",
+    "okie doki", "okie dokie", "okey dokey", "okay dokey",
+    # legacy personas still valid — keeps old muscle memory working
+    "hey shelly", "hey turtle", "hey bao", "hey panda",
+)
 
 # Phrases that should NEVER be treated as casual conversation. Kept tight so
 # we don't false-positive on "I've fallen behind at work" or similar.
