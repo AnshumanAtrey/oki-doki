@@ -18,7 +18,7 @@ dependencies = [
     "webrtcvad-wheels>=2.0.14",
     "pyobjc-framework-Quartz>=10.3; sys_platform == 'darwin'",
     "pyobjc-framework-Cocoa>=10.3; sys_platform == 'darwin'",
-    "pynput>=1.7",
+    "pynput>=1.7,<1.8",  # 1.8.1 has a darwin regression where GlobalHotKeys._on_press requires an injected arg the listener never passes
     # speech
     "faster-whisper>=1.0",
     "pyttsx3>=2.90",

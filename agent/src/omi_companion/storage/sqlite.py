@@ -320,6 +320,30 @@ async def last_observations(user_id: str, k: int = 3) -> list[str]:
     return [f"{r[0]}: {r[1]}" for r in rows if r[1]]
 
 
+async def recent_meals(user_id: str, hours: int = 6, k: int = 5) -> list[dict]:
+    """Meals logged in the last `hours` — lets the LLM answer
+    'what did I just have' without relying on semantic memory alone."""
+    async with aiosqlite.connect(settings.db_path) as db:
+        cur = await db.execute(
+            "SELECT logged_at, items_json, calories, sugar_g "
+            "FROM meals WHERE user_id=? "
+            "AND logged_at >= datetime('now', ?) "
+            "ORDER BY logged_at DESC LIMIT ?",
+            (user_id, f"-{hours} hours", k),
+        )
+        rows = await cur.fetchall()
+    import json as _json
+    return [
+        {
+            "logged_at": r[0],
+            "items": _json.loads(r[1] or "[]"),
+            "calories": r[2],
+            "sugar_g": r[3],
+        }
+        for r in rows
+    ]
+
+
 # --- Structured pulls for the doctor summary --------------------------------
 
 async def observations_since(user_id: str, days: int = 14) -> list[dict]:

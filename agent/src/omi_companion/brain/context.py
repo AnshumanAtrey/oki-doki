@@ -22,6 +22,7 @@ from ..config import settings
 from ..events import Event, EventKind
 from ..storage.sqlite import (
     permanent_memories,
+    recent_meals,
     recent_messages,
     relevant_memories,
     today_screen_summary,
@@ -41,6 +42,7 @@ class LLMContext:
     relevant_memories: list[str]
     messages: list[tuple[str, str]]
     state: dict
+    recent_meals: list[dict] = field(default_factory=list)
     profile_completeness: float = 0.0
     elicit_missing_field: str | None = None
 
@@ -93,6 +95,7 @@ async def build_context(ev: Event) -> LLMContext:
     msgs = await recent_messages(settings.user_id, k=6)
     screen = await today_screen_summary()
     obs = await last_observations(settings.user_id, k=3)
+    meals = await recent_meals(settings.user_id, hours=6, k=5)
 
     state = {
         "hour_local": ev.at.astimezone().hour,
@@ -109,6 +112,7 @@ async def build_context(ev: Event) -> LLMContext:
         relevant_memories=rel,
         messages=msgs,
         state=state,
+        recent_meals=meals,
         profile_completeness=completeness,
         elicit_missing_field=elicit_target,
     )

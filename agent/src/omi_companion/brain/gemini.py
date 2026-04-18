@@ -177,6 +177,17 @@ def _format_user_message(ctx: LLMContext) -> str:
             "Relevant memories (retrieved by semantic match to the current moment):\n"
             + "\n".join(f"- {m}" for m in ctx.relevant_memories)
         )
+    if ctx.recent_meals:
+        # Timestamped meal log — lets the LLM answer "what did I just have",
+        # "how much sugar today", etc. without guessing.
+        lines = []
+        for m in ctx.recent_meals:
+            items = ", ".join(m.get("items") or []) or "something (not identified)"
+            lines.append(
+                f"- {m['logged_at']} — {items} · {m.get('calories', 0)} kcal"
+                f" · {m.get('sugar_g', 0)}g sugar"
+            )
+        parts.append("Recent meals (last 6 hours, most recent first):\n" + "\n".join(lines))
     if ctx.messages:
         parts.append("Recent conversation:\n" + "\n".join(f"{r}: {c}" for r, c in ctx.messages))
     if ctx.state:
@@ -220,15 +231,27 @@ async def generate_response(ctx: LLMContext, *, cheap: bool = False, image_jpeg:
                 response_mime_type="application/json",
                 response_schema=RESPONSE_SCHEMA,
                 temperature=0.8,
-                # 2.5 models spend ~120-290 tokens on internal reasoning before
-                # emitting the JSON body; leave generous headroom.
-                max_output_tokens=800,
+                # 2.5 models spend ~120-290 tokens on internal reasoning and
+                # then the actual reply. For rich profiles / multi-memory
+                # contexts the JSON body can easily reach 400-800 tokens, so
+                # give generous headroom to avoid mid-string truncation.
+                max_output_tokens=1500,
             ),
         )
+        if not resp.text:
+            logger.warning("gemini returned empty body (model={} usage={})", model, resp.usage_metadata)
+            return LLMResponse(text="…", mood="neutral")
         data = json.loads(resp.text)
         return LLMResponse(**data)
-    except Exception:
-        logger.exception("gemini call failed (model={})", model)
+    except json.JSONDecodeError as e:
+        # Truncated / malformed response — single-line warning, not a full
+        # traceback (keeps demo output readable).
+        snippet = (resp.text or "")[:80].replace("\n", " ") if "resp" in locals() else "<no response>"
+        logger.warning("gemini JSON parse failed (model={}): {} · snippet={!r}",
+                       model, e.msg, snippet)
+        return LLMResponse(text="…", mood="neutral")
+    except Exception as e:
+        logger.warning("gemini call failed (model={}): {}", model, e)
         return LLMResponse(text="…", mood="neutral")
 
 
@@ -330,10 +353,13 @@ async def generate_meal_response(ctx: LLMContext, image_jpeg: bytes) -> MealLLMR
                 max_output_tokens=1000,
             ),
         )
+        if not resp.text:
+            logger.warning("gemini meal returned empty body (usage={})", resp.usage_metadata)
+            raise ValueError("empty meal response")
         data = json.loads(resp.text)
         return MealLLMResponse(**data)
-    except Exception:
-        logger.exception("gemini meal call failed")
+    except Exception as e:
+        logger.warning("gemini meal call failed: {}", e)
         return MealLLMResponse(
             text="I couldn't quite make that out.", mood="shy",
             meal={"items": [], "calories": 0, "sugar_g": 0.0, "confidence": "low"},
@@ -418,8 +444,8 @@ async def generate_conversation_summary(ctx: LLMContext, transcript: str) -> Con
             return fallback
         data = json.loads(resp.text)
         return ConversationSummaryResponse(**data)
-    except Exception:
-        logger.exception("gemini conversation-summary call failed")
+    except Exception as e:
+        logger.warning("gemini conversation-summary call failed: {}", e)
         return fallback
 
 
@@ -538,8 +564,8 @@ async def generate_medical_report_response(ctx: LLMContext, image_jpeg: bytes) -
             return fallback
         data = json.loads(resp.text)
         return MedicalReportResponse(**data)
-    except Exception:
-        logger.exception("medical report call failed")
+    except Exception as e:
+        logger.warning("medical report call failed: {}", e)
         return fallback
 
 
@@ -631,6 +657,6 @@ async def generate_doctor_summary(
             return fallback
         data = json.loads(resp.text)
         return DoctorSummaryResponse(**data)
-    except Exception:
-        logger.exception("doctor summary call failed")
+    except Exception as e:
+        logger.warning("doctor summary call failed: {}", e)
         return fallback

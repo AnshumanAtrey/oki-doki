@@ -81,6 +81,52 @@ def _detect_emergency(text: str) -> bool:
         return True
     return False
 
+
+# Phrase → event kind for the voice-intent router. Order matters: we check
+# MEAL first so "look at this food" beats a generic "look at this" fallback.
+_VOICE_INTENT_ROUTES: tuple[tuple[tuple[str, ...], EventKind], ...] = (
+    # Meal / food / drink — the Red Bull demo lives here
+    ((
+        "having this", "eating this", "drinking this",
+        "having a", "having my", "having some",
+        "is this good", "is this healthy", "is this ok", "is this okay",
+        "is this bad for me", "should i eat", "should i drink",
+        "check this food", "check this meal", "check this drink",
+        "log this meal", "log this food", "log my meal", "log my food",
+        "what am i eating", "what am i drinking", "what am i having",
+        "how many calories", "how much sugar",
+    ), EventKind.MEAL_LOG),
+    # Paper / printed medical report in front of the camera
+    ((
+        "check this report", "read this report", "scan this report",
+        "this is my report", "my lab report", "my blood test",
+        "my prescription", "scan my report", "read my prescription",
+    ), EventKind.MEDICAL_REPORT_LOG),
+    # 1-page health summary to /tmp + clipboard
+    ((
+        "doctor summary", "summary for the doctor", "summary for my doctor",
+        "health summary", "prepare a summary", "make a summary",
+        "what should i tell the doctor", "what should i tell my doctor",
+    ), EventKind.DOCTOR_SUMMARY),
+    # Generic "use your eyes" — grabs a frame and does context-aware reply.
+    # Put LAST so more specific intents above win first.
+    ((
+        "can you see", "do you see", "what do you see",
+        "look at me", "look at this", "look at that",
+        "do you have a camera", "do you have eyes",
+        "check me out", "see me", "see this",
+    ), EventKind.HOTKEY),
+)
+
+
+def _route_voice_intent(lower_text: str) -> EventKind | None:
+    """Map a wake-triggered transcript onto a camera-aware event kind.
+    Returns None if the utterance is just regular chat."""
+    for phrases, kind in _VOICE_INTENT_ROUTES:
+        if any(p in lower_text for p in phrases):
+            return kind
+    return None
+
 # Conversation window: after any reply, the mic is "hot" for this many seconds —
 # any SPEECH event inside this window auto-matches wake and routes to BIG_LLM,
 # so multi-turn conversation doesn't need "Hey Shelly" every turn.
@@ -121,14 +167,42 @@ async def _preprocess(ev: Event) -> bytes | None:
     # field, regardless of whether it came from Whisper or was pre-set.
     if ev.kind == EventKind.SPEECH and ev.payload.get("text") is not None:
         text = str(ev.payload["text"])
+
+        # Self-echo guard — if what Whisper heard is something we ourselves
+        # said in the last ~30s, neutralise the event. We clear the text and
+        # force wake_matched=False so the rules engine / voice router both
+        # treat it as silence. Handles the case where speaker + bluetooth
+        # latency pushes TTS audio past the is_speaking mic-mute window.
+        from ..speech.tts import looks_like_self_echo
+        if looks_like_self_echo(text):
+            logger.info("🔇 self-echo dropped: {!r}", text)
+            ev.payload["text"] = ""
+            ev.payload["wake_matched"] = False
+            ev.payload["in_conversation_window"] = False
+            return None
+
+        # Empty / trivially-short utterance guard — mic VAD sometimes emits a
+        # SPEECH event with '' or 1-2 stray words, and the conversation
+        # window alone would route them to BIG_LLM. Drop them silently.
+        stripped = text.strip()
+        if len(stripped) < 4 or len(stripped.split()) < 2:
+            logger.debug("🔇 empty/trivial speech dropped: {!r}", text)
+            ev.payload["text"] = ""
+            ev.payload["wake_matched"] = False
+            ev.payload["in_conversation_window"] = False
+            return None
+
         lower = text.lower()
         wake_hit = any(w in lower for w in WAKE_PHRASES)
         within_window = _conversation_is_open()
         ev.payload["wake_matched"] = wake_hit or within_window
         ev.payload["in_conversation_window"] = within_window
-        logger.debug(
-            "heard: {!r} (wake={} window={})", text, wake_hit, within_window,
-        )
+        # Print at INFO when wake-matched so you can see what Whisper heard
+        # during the demo without having to flip to DEBUG globally.
+        if wake_hit or within_window:
+            logger.info("🎙  heard: {!r} (wake={} window={})", text, wake_hit, within_window)
+        else:
+            logger.debug("heard: {!r} (wake={} window={})", text, wake_hit, within_window)
         # Feed the passive capture tracker so it can summarise ambient chatter
         # on its own once the conversation naturally ends.
         if text:
@@ -142,6 +216,16 @@ async def _preprocess(ev: Event) -> bytes | None:
             logger.warning("🚨 emergency phrase detected: {!r}", text)
             ev.kind = EventKind.EMERGENCY
             ev.payload["detected_text"] = text
+
+        # Voice-intent router — when the wake phrase fires (or we're mid-
+        # conversation), let the transcript itself pick the camera-based
+        # path. Strips the need to press a hotkey for the demo flows.
+        elif ev.payload.get("wake_matched"):
+            routed = _route_voice_intent(lower)
+            if routed is not None:
+                logger.info("🎙  voice → {} · {!r}", routed.value, text)
+                ev.kind = routed
+                ev.payload["detected_text"] = text
 
     # HOTKEY / MEAL_LOG / MEDICAL_REPORT_LOG → fresh frame for vision
     if ev.kind in (EventKind.HOTKEY, EventKind.MEAL_LOG, EventKind.MEDICAL_REPORT_LOG):

@@ -117,10 +117,10 @@ echo
 green "ready. launch the agent with:  uv run python -m omi_companion"
 echo
 echo "hotkeys:"
-echo "  ⌘⇧Space → general vision + chat"
-echo "  ⌘⌃F     → meal logging"
-echo "  ⌘⌃R     → medical report capture"
-echo "  ⌘⌃D     → doctor summary (saves to /tmp/oki_doctor_summary.md + clipboard)"
+echo "  ⌘⌃⇧O → general vision + chat"
+echo "  ⌘⌃⇧F → meal logging"
+echo "  ⌘⌃⇧R → medical report capture"
+echo "  ⌘⌃⇧D → doctor summary (saves to /tmp/oki_doctor_summary.md + clipboard)"
 echo
 echo "live state:  watch -n1 'cat /tmp/oki_status.json | jq .'"
 echo "log tail:    tail -f ~/Library/Logs/OkiDoki.log"

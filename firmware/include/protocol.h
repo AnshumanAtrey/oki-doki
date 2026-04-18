@@ -1,6 +1,6 @@
 #pragma once
 //
-// Oki-Doki turtle — serial protocol
+// Oki-Doki companion — serial protocol
 // Line-delimited JSON, UTF-8, LF-terminated, 115200 baud.
 //
 // Mac → ESP32:

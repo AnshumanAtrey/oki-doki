@@ -38,10 +38,20 @@ async def mic_loop() -> None:
         if status:
             logger.debug("mic status: {}", status)
         pcm16 = (indata[:, 0] * 32767).astype(np.int16).tobytes()
-        try:
-            loop.call_soon_threadsafe(q.put_nowait, pcm16)
-        except asyncio.QueueFull:
-            pass
+        # put_nowait runs ON the event loop (via call_soon_threadsafe), so
+        # wrap it in a closure that catches QueueFull — otherwise the
+        # exception fires inside the loop's callback handler and spams
+        # stderr whenever the consumer is slower than the mic stream.
+        def _push():
+            try:
+                q.put_nowait(pcm16)
+            except asyncio.QueueFull:
+                try:
+                    q.get_nowait()      # drop oldest, keep fresh audio
+                    q.put_nowait(pcm16)
+                except Exception:
+                    pass
+        loop.call_soon_threadsafe(_push)
 
     try:
         stream = sd.InputStream(

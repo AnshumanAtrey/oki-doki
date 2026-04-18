@@ -14,7 +14,7 @@ from loguru import logger
 
 from ..config import settings
 
-SYNC_INTERVAL_S = 60
+SYNC_INTERVAL_S = 20
 BATCH = 50
 
 
@@ -94,7 +94,7 @@ async def sync_loop() -> None:
                     ),
                 )
                 if n:
-                    logger.debug("synced {} rows", n)
+                    logger.info("☁  synced {} row(s) to Supabase", n)
         except asyncio.CancelledError:
             raise
         except Exception:

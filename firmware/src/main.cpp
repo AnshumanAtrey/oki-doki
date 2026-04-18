@@ -1,7 +1,7 @@
-// Oki-Doki turtle firmware
+// Oki-Doki companion firmware (monkey build)
 //   SSD1306 128x64 OLED (I2C 0x3C, SDA=21, SCL=22) — renders both eyes
-//   2x SG90 servos (GPIO 25, 26)                    — left + right flippers
-//   Non-blocking state machine · mood → {eye, flipper} pattern
+//   2x SG90 servos (GPIO 25, 26)                    — left + right arms
+//   Non-blocking state machine · mood → {eye, arm} pattern
 //
 // Protocol: see include/protocol.h
 
@@ -93,13 +93,17 @@ static void writeServos(int l, int r) {
 }
 
 // ---- eye rendering ----
-//  eye geometry (tuned for dual-color OLED)
+//  eye geometry — positioned for the monkey puppet cutout
+//  EYE_Y=8 straddles the yellow (0-15) / cyan (16-63) phosphor boundary, so
+//  each eye has a yellow top strip + cyan body — two-tone pop without
+//  any color control. PUPIL bumped to 12 with a small catchlight so the
+//  eyes look wet / alive instead of flat.
 static const int EYE_W  = 34;
-static const int EYE_H  = 34;
-static const int EYE_Y  = 20;            // shifted down so pupils sit fully in blue region
+static const int EYE_H  = 36;
+static const int EYE_Y  = 8;
 static const int L_X    = 18;
 static const int R_X    = 76;
-static const int PUPIL  = 10;
+static const int PUPIL  = 12;
 
 static void drawHalfEye(int x, int h, bool topHalf) {
   // draw eye rounded rect then mask half
@@ -119,7 +123,10 @@ static void drawPupil(int x, int h, int dx, int dy) {
   int py = EYE_Y + h/2 - PUPIL/2 + dy;
   px = constrain(px, x + 3, x + EYE_W - PUPIL - 3);
   py = constrain(py, EYE_Y + 3, EYE_Y + h - PUPIL - 3);
-  oled.fillCircle(px + PUPIL/2, py + PUPIL/2, PUPIL/2, SSD1306_BLACK);
+  int cx = px + PUPIL/2, cy = py + PUPIL/2;
+  oled.fillCircle(cx, cy, PUPIL/2, SSD1306_BLACK);
+  // catchlight — tiny white sparkle top-right of each pupil
+  oled.fillCircle(cx + 2, cy - 2, 2, SSD1306_WHITE);
 }
 
 static void drawEyebrow(int x, bool angry) {

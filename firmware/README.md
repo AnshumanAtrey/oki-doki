@@ -1,6 +1,6 @@
-# Firmware — Oki-Doki turtle
+# Firmware — Oki-Doki companion
 
-ESP32 + SSD1306 128×64 I²C OLED + 2× SG90 flipper servos.
+ESP32 + SSD1306 128×64 I²C OLED + 2× SG90 arm servos.
 
 ## Wiring
 
@@ -43,7 +43,7 @@ Moods: `neutral happy loving excited surprised curious sleepy sad angry shy thin
 
 - Servo angles soft-limited to [35°, 145°]
 - Intensity ≥ 0.8 triggers a 300 ms cool-down between animations
-- Ambient blink every ~4 s keeps the turtle looking alive when idle
+- Ambient blink every ~4 s keeps the companion looking alive when idle
 
 ## Test without the Mac
 
