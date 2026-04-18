@@ -102,7 +102,7 @@ export default function BusinessModel() {
                     <Tooltip
                       cursor={{stroke: '#cbd5e1', strokeWidth: 2, strokeDasharray: '5 5', fill: 'transparent'}}
                       contentStyle={{backgroundColor: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(8px)', borderRadius: '12px', border: '1px solid rgba(226, 232, 240, 0.8)', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)', padding: '12px 16px', fontWeight: 500}}
-                      formatter={(value: number) => [new Intl.NumberFormat('en-IN').format(value), undefined]}
+                      formatter={(value) => [new Intl.NumberFormat('en-IN').format(Number(value)), undefined]}
                       itemStyle={{fontWeight: 600}}
                     />
                     <Legend 
