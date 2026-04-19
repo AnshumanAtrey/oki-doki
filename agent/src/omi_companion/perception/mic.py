@@ -4,8 +4,14 @@ Tier-0: always listens. Tier-1: WebRTC VAD classifies 30ms frames; when speech i
 detected for ~300ms continuously we start buffering until silence returns, then
 emit a SPEECH event carrying the raw PCM so the speech/stt.py module can
 transcribe it locally via faster-whisper.
+
+Mute toggle: `mic_muted` is a threading.Event that callers (hotkey handler) can
+set to suspend capture without tearing down the audio stream. While set, VAD is
+skipped and no SPEECH events are emitted — useful during demos when you want
+Oki quiet during off-camera chatter.
 """
 import asyncio
+import threading
 from collections import deque
 
 import numpy as np
@@ -13,6 +19,19 @@ from loguru import logger
 
 from ..events import EventKind, emit
 from ..speech.tts import is_speaking
+
+mic_muted = threading.Event()
+
+
+def toggle_mute() -> bool:
+    """Flip the mute state. Returns True if now muted."""
+    if mic_muted.is_set():
+        mic_muted.clear()
+        logger.info("🎙  mic UNMUTED")
+        return False
+    mic_muted.set()
+    logger.info("🔇 mic MUTED (press the mute hotkey again to unmute)")
+    return True
 
 SAMPLE_RATE = 16000
 FRAME_MS = 30
@@ -72,8 +91,14 @@ async def mic_loop() -> None:
                 chunk = await q.get()
             except asyncio.CancelledError:
                 raise
-            # Drop any audio captured while the turtle itself is speaking,
-            # otherwise VAD fires on its own voice and loops back.
+            # Drop frames while muted — user toggled mic off via hotkey
+            if mic_muted.is_set():
+                voiced = silent = 0
+                buf.clear()
+                capturing = False
+                continue
+            # Drop any audio captured while Oki itself is speaking, otherwise
+            # VAD fires on its own voice and loops back.
             if is_speaking.is_set():
                 voiced = silent = 0
                 buf.clear()

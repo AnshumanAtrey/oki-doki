@@ -344,6 +344,91 @@ async def recent_meals(user_id: str, hours: int = 6, k: int = 5) -> list[dict]:
     ]
 
 
+# Meal-slot windows in local clock hours. A meal is assigned to whichever slot
+# its hour falls into; if nothing is logged in a slot by the end of its window
+# (and the window has passed), the slot is flagged as "missed".
+_MEAL_SLOTS: tuple[tuple[str, int, int], ...] = (
+    ("breakfast", 6, 11),
+    ("lunch",     11, 15),
+    ("snack",     15, 18),
+    ("dinner",    18, 22),
+)
+
+
+async def today_meal_slots(user_id: str, now_hour: int) -> dict:
+    """Group today's meals into breakfast/lunch/snack/dinner slots.
+    `now_hour` is the current local hour (0-23) used to decide which slots
+    have passed without anything logged."""
+    import json as _json
+    async with aiosqlite.connect(settings.db_path) as db:
+        # SQLite "date('now', 'localtime')" — today in local TZ
+        cur = await db.execute(
+            "SELECT logged_at, items_json, calories, sugar_g FROM meals "
+            "WHERE user_id=? AND date(logged_at, 'localtime') = date('now', 'localtime') "
+            "ORDER BY logged_at ASC",
+            (user_id,),
+        )
+        rows = await cur.fetchall()
+
+    def _hour_of(ts: str) -> int:
+        # logged_at is UTC ISO; for slotting we want local hour. Simplest:
+        # use SQLite-derived datetime, re-parse, shift to local.
+        from datetime import datetime, timezone
+        try:
+            dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone().hour
+        except Exception:
+            return 12
+
+    slots: dict[str, dict] = {
+        name: {"name": name, "start": s, "end": e, "logged": False,
+               "items": [], "calories": 0, "sugar_g": 0.0, "times": []}
+        for name, s, e in _MEAL_SLOTS
+    }
+    for ts, items_json, cal, sug in rows:
+        h = _hour_of(ts)
+        for name, s, e in _MEAL_SLOTS:
+            if s <= h < e:
+                slot = slots[name]
+                slot["logged"] = True
+                slot["items"].extend(_json.loads(items_json or "[]"))
+                slot["calories"] += int(cal or 0)
+                slot["sugar_g"] += float(sug or 0)
+                slot["times"].append(ts)
+                break
+
+    for name, s, e in _MEAL_SLOTS:
+        slots[name]["missed"] = (not slots[name]["logged"]) and (now_hour >= e)
+        slots[name]["overdue_soon"] = (
+            not slots[name]["logged"]
+            and s <= now_hour < e
+            and now_hour >= s + (e - s) // 2   # past the midpoint of the window
+        )
+    return slots
+
+
+async def today_nutrition_totals(user_id: str) -> dict:
+    """Sum today's meals. Returns calories, sugar_g, and item list."""
+    import json as _json
+    async with aiosqlite.connect(settings.db_path) as db:
+        cur = await db.execute(
+            "SELECT items_json, calories, sugar_g FROM meals "
+            "WHERE user_id=? AND date(logged_at, 'localtime') = date('now', 'localtime')",
+            (user_id,),
+        )
+        rows = await cur.fetchall()
+    items: list[str] = []
+    cal = 0
+    sug = 0.0
+    for items_json, c, s in rows:
+        items.extend(_json.loads(items_json or "[]"))
+        cal += int(c or 0)
+        sug += float(s or 0)
+    return {"calories": cal, "sugar_g": round(sug, 1), "items": items, "meal_count": len(rows)}
+
+
 # --- Structured pulls for the doctor summary --------------------------------
 
 async def observations_since(user_id: str, days: int = 14) -> list[dict]:

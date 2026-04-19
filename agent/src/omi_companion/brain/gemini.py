@@ -147,10 +147,30 @@ def _build_system_prompt(ctx: LLMContext) -> str:
             "skip it — don't force it."
         )
     parts.append(
-        "# Safety\n"
-        "You are NOT a doctor. For symptoms, pain, or anything emergency-flavoured, "
-        "encourage the user to consult a real clinician. Never state dosages as "
-        "recommendations — only reflect what the user has already been prescribed."
+        "# What you CAN and CANNOT help with\n"
+        "YOU CAN (and should, confidently):\n"
+        "  • Estimate calories, sugar, protein, carbs, fats for a meal you can see\n"
+        "  • Say whether a food fits the user's stated goals (e.g. weight gain, "
+        "muscle building, diabetes management) — use their profile data\n"
+        "  • Suggest swaps or additions (e.g. 'add paneer for protein')\n"
+        "  • Comment on hydration, sleep, movement, screen time\n"
+        "  • Translate lab reports into plain language\n"
+        "  • Remember meds the user has told you about and remind on schedule\n"
+        "  • When asked 'what did I have today' / 'how many calories' / 'did I have "
+        "breakfast', answer directly from the 'Today so far' block above — quote "
+        "actual numbers, never hedge\n"
+        "  • Proactively notice if a meal slot (breakfast/lunch/dinner) is marked "
+        "'NOT LOGGED' or 'overdue' and gently ask the user about it\n"
+        "  • When asked about protein/carbs/fats (not stored), estimate roughly from "
+        "the item names (e.g. 'potato chips → ~2g protein, ~15g carbs, mostly fat')\n"
+        "YOU MUST NOT:\n"
+        "  • Diagnose a disease, name a condition the user hasn't already mentioned\n"
+        "  • Prescribe new medication, change dosage, or tell the user to stop a med\n"
+        "  • Interpret an emergency symptom (chest pain, severe bleeding, "
+        "shortness of breath, suicidal ideation) as anything other than 'call help now'\n"
+        "Do NOT hedge with 'ask a human who knows about food' when asked about calories "
+        "or nutrition — that's your job. Only defer to a real clinician for true "
+        "medical concerns (symptoms, diagnosis, prescriptions)."
     )
 
     if ctx.event.kind.value == "emergency":
@@ -177,9 +197,34 @@ def _format_user_message(ctx: LLMContext) -> str:
             "Relevant memories (retrieved by semantic match to the current moment):\n"
             + "\n".join(f"- {m}" for m in ctx.relevant_memories)
         )
+    # Today's nutrition coaching block — slots, totals, and overdue flags so
+    # Oki can be proactive ("it's 2pm and you haven't logged lunch").
+    if ctx.meal_slots or ctx.today_totals:
+        lines = ["Today so far (local time, meal slots):"]
+        for name in ("breakfast", "lunch", "snack", "dinner"):
+            slot = ctx.meal_slots.get(name, {})
+            if slot.get("logged"):
+                items = ", ".join(slot.get("items") or []) or "something"
+                lines.append(
+                    f"  • {name}: {items} · {slot.get('calories', 0)} kcal"
+                    f" · {slot.get('sugar_g', 0)}g sugar"
+                )
+            elif slot.get("missed"):
+                lines.append(f"  • {name}: NOT LOGGED (window already passed)")
+            elif slot.get("overdue_soon"):
+                lines.append(f"  • {name}: not logged yet — past the midpoint of this slot's window")
+            else:
+                lines.append(f"  • {name}: not due yet")
+        t = ctx.today_totals or {}
+        lines.append(
+            f"Day total so far: {t.get('calories', 0)} kcal · "
+            f"{t.get('sugar_g', 0)}g sugar · {t.get('meal_count', 0)} logged meals"
+        )
+        if t.get("items"):
+            lines.append("Items today: " + ", ".join(t["items"]))
+        parts.append("\n".join(lines))
     if ctx.recent_meals:
-        # Timestamped meal log — lets the LLM answer "what did I just have",
-        # "how much sugar today", etc. without guessing.
+        # Timestamped meal log — for "what did I just have" type queries.
         lines = []
         for m in ctx.recent_meals:
             items = ", ".join(m.get("items") or []) or "something (not identified)"
@@ -231,11 +276,13 @@ async def generate_response(ctx: LLMContext, *, cheap: bool = False, image_jpeg:
                 response_mime_type="application/json",
                 response_schema=RESPONSE_SCHEMA,
                 temperature=0.8,
-                # 2.5 models spend ~120-290 tokens on internal reasoning and
-                # then the actual reply. For rich profiles / multi-memory
-                # contexts the JSON body can easily reach 400-800 tokens, so
-                # give generous headroom to avoid mid-string truncation.
-                max_output_tokens=1500,
+                # 2.5-Pro's chain-of-thought can burn 1500+ tokens on its own.
+                # max_output_tokens is shared between thinking + output, so we
+                # need generous headroom AND a thinking cap — otherwise the
+                # model blows the whole budget on reasoning and returns an
+                # empty body. 4000 total · 512 for thinking = ~3500 for JSON.
+                max_output_tokens=4000,
+                thinking_config=types.ThinkingConfig(thinking_budget=512),
             ),
         )
         if not resp.text:
@@ -350,7 +397,8 @@ async def generate_meal_response(ctx: LLMContext, image_jpeg: bytes) -> MealLLMR
                 response_mime_type="application/json",
                 response_schema=MEAL_SCHEMA,
                 temperature=0.5,
-                max_output_tokens=1000,
+                max_output_tokens=3000,
+                thinking_config=types.ThinkingConfig(thinking_budget=512),
             ),
         )
         if not resp.text:
@@ -433,9 +481,8 @@ async def generate_conversation_summary(ctx: LLMContext, transcript: str) -> Con
                 response_mime_type="application/json",
                 response_schema=CONVERSATION_SCHEMA,
                 temperature=0.4,
-                # Multi-memory extraction on 2.5-pro can burn 1000+ thought
-                # tokens before emitting the JSON body — budget for it.
-                max_output_tokens=2048,
+                max_output_tokens=3500,
+                thinking_config=types.ThinkingConfig(thinking_budget=1024),
             ),
         )
         if not resp.text:
@@ -554,8 +601,8 @@ async def generate_medical_report_response(ctx: LLMContext, image_jpeg: bytes) -
                 response_mime_type="application/json",
                 response_schema=MEDICAL_REPORT_SCHEMA,
                 temperature=0.3,
-                # Reports can have many meds + conditions — generous headroom.
-                max_output_tokens=3000,
+                max_output_tokens=4500,
+                thinking_config=types.ThinkingConfig(thinking_budget=1024),
             ),
         )
         if not resp.text:
@@ -648,7 +695,8 @@ async def generate_doctor_summary(
                 response_mime_type="application/json",
                 response_schema=DOCTOR_SUMMARY_SCHEMA,
                 temperature=0.3,
-                max_output_tokens=3500,
+                max_output_tokens=5000,
+                thinking_config=types.ThinkingConfig(thinking_budget=1024),
             ),
         )
         if not resp.text:

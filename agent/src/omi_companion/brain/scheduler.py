@@ -99,6 +99,15 @@ _VOICE_INTENT_ROUTES: tuple[tuple[tuple[str, ...], EventKind], ...] = (
     ((
         "having this", "eating this", "drinking this",
         "having a", "having my", "having some",
+        "i'm having", "i am having",                       # natural phrasing
+        "what i'm having", "what i am having",
+        "what i'm eating", "what i am eating",
+        "what i'm drinking", "what i am drinking",
+        "in my hand", "in my hands",                       # "see what's in my hand"
+        "into my hand", "into my hands",
+        "my hand to know", "my hands to know",
+        "look at my hand", "look at my hands",
+        "my snack", "my drink", "my meal", "my food",
         "is this good", "is this healthy", "is this ok", "is this okay",
         "is this bad for me", "should i eat", "should i drink",
         "check this food", "check this meal", "check this drink",
@@ -123,8 +132,11 @@ _VOICE_INTENT_ROUTES: tuple[tuple[tuple[str, ...], EventKind], ...] = (
     ((
         "can you see", "do you see", "what do you see",
         "look at me", "look at this", "look at that",
+        "look into", "see into",                            # "see into my hand"
         "do you have a camera", "do you have eyes",
-        "check me out", "see me", "see this",
+        "open the camera", "open your camera", "use the camera",
+        "use your camera", "turn on the camera", "turn on your camera",
+        "check me out", "see me", "see this", "see what",
     ), EventKind.HOTKEY),
 )
 

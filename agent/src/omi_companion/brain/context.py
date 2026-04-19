@@ -25,6 +25,8 @@ from ..storage.sqlite import (
     recent_meals,
     recent_messages,
     relevant_memories,
+    today_meal_slots,
+    today_nutrition_totals,
     today_screen_summary,
     last_observations,
 )
@@ -43,6 +45,8 @@ class LLMContext:
     messages: list[tuple[str, str]]
     state: dict
     recent_meals: list[dict] = field(default_factory=list)
+    meal_slots: dict = field(default_factory=dict)
+    today_totals: dict = field(default_factory=dict)
     profile_completeness: float = 0.0
     elicit_missing_field: str | None = None
 
@@ -96,6 +100,9 @@ async def build_context(ev: Event) -> LLMContext:
     screen = await today_screen_summary()
     obs = await last_observations(settings.user_id, k=3)
     meals = await recent_meals(settings.user_id, hours=6, k=5)
+    now_hour = ev.at.astimezone().hour
+    slots = await today_meal_slots(settings.user_id, now_hour)
+    totals = await today_nutrition_totals(settings.user_id)
 
     state = {
         "hour_local": ev.at.astimezone().hour,
@@ -113,6 +120,8 @@ async def build_context(ev: Event) -> LLMContext:
         messages=msgs,
         state=state,
         recent_meals=meals,
+        meal_slots=slots,
+        today_totals=totals,
         profile_completeness=completeness,
         elicit_missing_field=elicit_target,
     )

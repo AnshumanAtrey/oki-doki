@@ -5,6 +5,7 @@ Bindings (macOS):
   ⌘⌃⇧F → MEAL_LOG             (food logging — photo → Gemini → meals row)
   ⌘⌃⇧R → MEDICAL_REPORT_LOG   (hold up a report — Gemini OCRs & remembers)
   ⌘⌃⇧D → DOCTOR_SUMMARY       (1-page health summary to /tmp + clipboard)
+  ⌘⌃⇧M → TOGGLE MIC           (mute/unmute — silences Oki without quitting)
 
 Notes:
   Cmd+Ctrl+Shift+letter is reliably free on macOS — avoids clashes with
@@ -37,11 +38,17 @@ async def hotkey_loop() -> None:
             asyncio.run_coroutine_threadsafe(emit(kind), loop)
         return _handler
 
+    def _toggle_mute_handler():
+        # Lazy import so hotkey_loop can start even if mic deps missing.
+        from .mic import toggle_mute
+        toggle_mute()
+
     bindings = {
         "<cmd>+<ctrl>+<shift>+o": _fire(EventKind.HOTKEY),
         "<cmd>+<ctrl>+<shift>+f": _fire(EventKind.MEAL_LOG),
         "<cmd>+<ctrl>+<shift>+r": _fire(EventKind.MEDICAL_REPORT_LOG),
         "<cmd>+<ctrl>+<shift>+d": _fire(EventKind.DOCTOR_SUMMARY),
+        "<cmd>+<ctrl>+<shift>+m": _toggle_mute_handler,
     }
     listener = keyboard.GlobalHotKeys(bindings)
     listener.start()

@@ -35,6 +35,7 @@ class SerialHardware:
         self.port = port
         self.baud = baud
         self._writer: asyncio.StreamWriter | None = None
+        self._dropped_once: bool = False  # quiet further "dropping" log spam
 
     async def connect(self) -> None:
         import serial_asyncio  # type: ignore
@@ -44,19 +45,34 @@ class SerialHardware:
 
     async def send(self, cmd: dict) -> None:
         if self._writer is None:
-            logger.warning("serial not connected; dropping {}", cmd)
+            if not self._dropped_once:
+                logger.warning("serial offline — dropping hardware commands silently until restart")
+                self._dropped_once = True
             return
         line = (json.dumps(cmd) + "\n").encode("utf-8")
-        self._writer.write(line)
-        await self._writer.drain()
+        try:
+            self._writer.write(line)
+            await self._writer.drain()
+        except Exception as e:
+            # USB unplug / ESP32 reset — tear down so future sends are silent
+            # no-ops instead of crashing the whole agent. The rest of Oki (voice,
+            # memory, Supabase, vision) keeps working; only the animation is
+            # skipped until the user restarts.
+            logger.warning("serial write failed ({}) — disabling hardware for this session", e)
+            try:
+                self._writer.close()
+            except Exception:
+                pass
+            self._writer = None
 
     async def close(self) -> None:
         if self._writer is not None:
-            self._writer.close()
             try:
+                self._writer.close()
                 await self._writer.wait_closed()
             except Exception:
                 pass
+            self._writer = None
 
 
 async def get_hardware() -> Hardware:
