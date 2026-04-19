@@ -52,7 +52,7 @@ async def embed(text: str) -> Optional[list[float]]:
 
 async def embed_batch(texts: list[str]) -> list[Optional[list[float]]]:
     """Lazy batcher — runs sequentially. Gemini's embed supports batches but
-    for hackathon scale (1-N per minute) sequential is fine."""
+    at our current scale (1-N per minute) sequential is fine."""
     out: list[Optional[list[float]]] = []
     for t in texts:
         out.append(await embed(t))

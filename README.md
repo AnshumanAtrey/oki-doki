@@ -1,8 +1,5 @@
 # Oki-Doki · Your Parent's Companion, Built For Yours
 
-**Healthtech** — *Lab Report Translator / Personal Health OS*
-Built for v1 · April 17–18, 2026 · Mumbai
-
 ---
 
 ## The 30-second pitch
@@ -20,23 +17,23 @@ You bought it for them. You see what matters. The relationship lives on the turt
 
 ---
 
-## Why this fits Healthtech (*Lab Report Translator / Personal Health OS*)
+## Why this matters
 
-> *"upload your blood work photo or PDF and get plain-language breakdowns of every value, what's worth discussing with a doctor, and what lifestyle changes matter. Not five separate apps siloed from each other, but one intelligent system that understands the whole person."*
+Most health apps fail because the user won't open them. A smartwatch gets taken off. A dashboard app gets ignored. Oki-Doki flips that: it lives on the laptop the recipient already uses every day, and the physical, emotional embodiment — turtle flippers, OLED eyes, 12 moods — is *why* they actually engage.
 
-| PS #3 asks for… | We ship… |
-|---|---|
-| Upload blood work, get plain-language breakdown | **`⌘⌃R`** — point at the report, Gemini OCRs + extracts findings + meds + severity |
-| What's worth discussing with a doctor | **`⌘⌃D`** — generates a 1-page markdown summary with key talking points and red flags, copied to clipboard |
-| Unified system understanding the whole person | Single agent: meals + medications + reports + sleep (inferred) + mood check-ins + screen time, all in one Supabase-backed memory graph retrievable via pgvector semantic search |
-| How sleep/nutrition/stress interact | Profile + typed memories + recent observations fed into every LLM turn — so when the user asks "can I eat sugar?", the model knows they're diabetic, vegetarian, and the last meal was a glucose spike |
-| Not 5 separate apps | One Mac daemon, one ESP32, one Supabase schema. Gifter dashboard is read-only on top |
+What it does:
 
-**What we add on top of the problem statement:** *a physical, emotional embodiment.* The turtle moves its flippers, blinks its OLED eyes, reacts with 12 moods. That's not a gimmick — it's the reason the recipient actually engages with the system when an app would gather dust.
+- **`⌘⌃R`** — point at a lab report; Gemini OCRs + extracts findings + meds + severity.
+- **`⌘⌃D`** — generates a 1-page plain-language doctor summary with talking points and red flags, copied to clipboard.
+- **`⌘⌃F`** — photograph food; nutrition is extracted and the meal is logged.
+- **Conversational:** "Hey Shelly" — the turtle remembers profile, medications, recent observations, and semantically relevant long-term memories, injected into every LLM turn.
+- **Ambient:** infers sleep from HID idle, logs mood from voice, nudges on med schedules, flags urgent mentions ("chest pain", "I fell") for the gifter.
+
+One Mac daemon. One ESP32. One Supabase schema with pgvector. The gifter dashboard reads off the same source of truth — no five-app sprawl, no dashboard your parent will never open.
 
 ---
 
-## What the judge should see in a 60-second demo
+## What it does in 60 seconds
 
 1. Turtle sitting on the laptop, ambient blinking.
 2. "*Hey Shelly, did I take my atorvastatin last night?*" → Shelly (the turtle persona) answers based on the actual profile + recent messages.
@@ -126,7 +123,7 @@ Rate limit: `OMI_LLM_BUDGET_PER_HOUR` (default 10). Emergencies bypass it.
 ## Repository layout
 
 ```
-summerhack/
+oki-doki/
 ├── agent/                 Python daemon running on the Mac
 │   ├── pyproject.toml
 │   ├── demo_setup.sh      ← one-command pre-flight for demo-day
@@ -151,23 +148,18 @@ summerhack/
 │   ├── src/main.cpp            state-machine mood renderer + flipper animator
 │   └── README.md
 ├── web/                   Next.js 16 — landing / shop / gifter login (friend's scope)
-├── shared/                Supabase schema + migrations + RLS
-│   ├── schema.sql
-│   ├── rls.sql
-│   ├── migration_002_health.sql   memory_type + importance + profile JSONB + severity
-│   ├── migration_003_memory_rpc.sql   match_memories + get_permanent_memories RPC
-│   └── migration_004_kinds.sql    expanded observations.kind domain
-└── resources/             research, pitch assets, Omi architecture audit
-    ├── OKI-DOKI.md
-    ├── PITCH_DECK.md            slide-by-slide outline for the pitch
-    ├── DEMO_SCRIPT.md           60-90s narrated walkthrough for judges
-    └── research/                SYNTHESIS, frontier-ideas, omi-architecture-analysis, etc.
+└── shared/                Supabase schema + migrations + RLS
+    ├── schema.sql
+    ├── rls.sql
+    ├── migration_002_health.sql   memory_type + importance + profile JSONB + severity
+    ├── migration_003_memory_rpc.sql   match_memories + get_permanent_memories RPC
+    └── migration_004_kinds.sql    expanded observations.kind domain
 ```
 
 > Naming note: the Python package namespace is `omi_companion` (legacy from
 > the Omi-inspired scaffold). Product, CLI, log file, firmware all say
 > Oki-Doki. We intentionally deferred a Python package rename to avoid
-> import-churn mid-hackathon.
+> import-churn during this cycle.
 
 ---
 
@@ -226,17 +218,17 @@ Then `OMI_SERIAL_PORT=/dev/tty.usbserial-XXXX` in `.env`.
 
 ---
 
-## Honest limitations (in the spirit of Healthtech)
+## Honest limitations
 
 - **Not a medical device.** Every LLM response carries a "not-a-doctor" guardrail. Reports are surfaced for discussion, not diagnosed.
-- **Single-user for this hackathon.** `OMI_USER_ID` is hard-coded to one dev UUID. Multi-user + real Supabase Auth is a week of plumbing we deliberately deferred.
+- **Single-user in v1.** `OMI_USER_ID` is hard-coded to one dev UUID. Multi-user + real Supabase Auth is a week of plumbing deliberately deferred.
 - **Whisper wake-word matching is string-level.** "hi Shelly" misses. Production would use Porcupine / OpenWakeWord.
 - **Sleep signal is HID-inferred, not polysomnography.** It knows you're away; it doesn't know you slept.
 - **No FCM push to gifter yet** — urgent observations surface in the dashboard feed but don't ping their phone. One cron + one webhook away.
 
 ---
 
-## Business model (for the pitch)
+## Business model
 
 | Revenue stream | Scale |
 |---|---|
@@ -249,10 +241,8 @@ Target acquirer / customer: the **adult child living in a different city from a 
 
 ---
 
-## Team & credits
+## Credits
 
-Built for **v1** · 24 hours · MVP + startup thinking.
-
-Omi-inspired ambient architecture (see `resources/research/omi-architecture-analysis.md` for the audit we did of `BasedHardware/omi` and how our architecture diverges).
+Omi-inspired ambient architecture — we did an architecture audit of `BasedHardware/omi` and diverged where our scale didn't need the complexity.
 
 Not affiliated with Omi / BasedHardware. We stood on their published architecture and simplified (1 database not 7, 1 LLM vendor not 3, no plugin marketplace, no speaker diarization) because our scale doesn't need it — yet.

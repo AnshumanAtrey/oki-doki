@@ -159,7 +159,7 @@ Your loved one looks up at the little turtle on top of their screen and says *"o
 
 ---
 
-## What we are building in this hackathon
+## What we are building in v1
 
 A working Oki-Doki. You will be able to:
 

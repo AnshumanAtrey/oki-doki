@@ -128,7 +128,7 @@ async def save_memory(
     norm = _normalize_content(content)
     if dedup and norm:
         async with aiosqlite.connect(settings.db_path) as db:
-            # Bounded scan — recent 500 rows per user is plenty at hackathon scale.
+            # Bounded scan — recent 500 rows per user is plenty at our scale.
             cur = await db.execute(
                 "SELECT id, content FROM memories WHERE user_id=? "
                 "ORDER BY created_at DESC LIMIT 500",

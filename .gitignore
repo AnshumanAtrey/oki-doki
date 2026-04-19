@@ -3,10 +3,10 @@
 *.swp
 
 # Env
-# NOTE: .env IS committed in this repo (hackathon convenience, private repo).
-# Keep per-dev overrides in .env.local which stays ignored.
+.env
 .env.local
 .env.*.local
+!.env.example
 
 # Python
 __pycache__/

@@ -4,10 +4,9 @@ Run from repo root or from agent/:
     cd agent && uv run python scripts/seed_demo_data.py
 
 Idempotent-ish: deletes existing demo rows for the user first, then reinserts
-a coherent 48-hour timeline so the gifter dashboard has a story to tell
-during the hackathon demo. Profile is set to match Shelly's narrative —
-52-year-old woman in Mumbai with type 2 diabetes + high cholesterol, on
-metformin and atorvastatin.
+a coherent 48-hour timeline so the gifter dashboard has a story to tell.
+Profile is set to match Shelly's narrative — 52-year-old woman in Mumbai
+with type 2 diabetes + high cholesterol, on metformin and atorvastatin.
 """
 import asyncio
 import io
